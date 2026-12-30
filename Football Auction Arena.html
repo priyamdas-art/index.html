@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Football Auction Arena — Draft, Bid & Tactics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #070b14;
+      --panel-bg: rgba(15, 23, 42, 0.78);
+      --neon-cyan: #00f0ff;
+      --neon-lime: #39ff14;
+      --neon-gold: #ffd700;
+      --neon-pink: #ff2e93;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(0, 240, 255, 0.14), transparent 38%),
+        radial-gradient(circle at 85% 20%, rgba(255, 46, 147, 0.14), transparent 40%),
+        radial-gradient(circle at 50% 90%, rgba(57, 255, 20, 0.10), transparent 45%),
+        var(--bg-dark);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-display { font-family: 'Chakra Petch', sans-serif; }
+
+    .glass-panel {
+      background: var(--panel-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Ultimate-Team style collectible cards */
+    .fut-card {
+      position: relative;
+      border-radius: 18px;
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+      overflow: hidden;
+    }
+    .fut-card:hover {
+      transform: translateY(-4px) scale(1.015);
+    }
+    .card-tier-icon {
+      background: linear-gradient(145deg, #2b1d04 0%, #5c3e08 42%, #1d1405 100%);
+      border: 2px solid #ffd700;
+      box-shadow: 0 0 22px rgba(255, 215, 0, 0.28);
+    }
+    .card-tier-epic {
+      background: linear-gradient(145deg, #2b062b 0%, #59114a 45%, #120624 100%);
+      border: 2px solid #ff2e93;
+      box-shadow: 0 0 20px rgba(255, 46, 147, 0.26);
+    }
+    .card-tier-rare {
+      background: linear-gradient(145deg, #062138 0%, #0d456b 45%, #07192b 100%);
+      border: 2px solid #00f0ff;
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.22);
+    }
+    .card-tier-std {
+      background: linear-gradient(145deg, #16241b 0%, #1e3b2a 45%, #0f1914 100%);
+      border: 2px solid #4ade80;
+      box-shadow: 0 0 14px rgba(74, 222, 128, 0.16);
+    }
+    .card-selected {
+      box-shadow: 0 0 0 3px #39ff14, 0 0 26px rgba(57, 255, 20, 0.55) !important;
+      transform: translateY(-4px);
+    }
+
+    .card-shine::after {
+      content: "";
+      position: absolute;
+      inset: -60%;
+      background: linear-gradient(120deg, transparent 35%, rgba(255,255,255,0.16) 50%, transparent 65%);
+      transform: rotate(15deg) translateX(-120%);
+      transition: transform 0.65s ease;
+      pointer-events: none;
+    }
+    .card-shine:hover::after {
+      transform: rotate(15deg) translateX(120%);
+    }
+
+    /* Vibrant glowing football pitch */
+    .pitch-surface {
+      position: relative;
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(16, 110, 48, 0.92) 0px,
+          rgba(16, 110, 48, 0.92) 48px,
+          rgba(11, 88, 38, 0.92) 48px,
+          rgba(11, 88, 38, 0.92) 96px
+        );
+      border: 3px solid rgba(57, 255, 20, 0.72);
+      box-shadow: 0 0 40px rgba(57, 255, 20, 0.22), inset 0 0 60px rgba(0,0,0,0.45);
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    .pitch-line {
+      position: absolute;
+      border-color: rgba(255, 255, 255, 0.52);
+      pointer-events: none;
+    }
+
+    .pitch-slot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      z-index: 10;
+    }
+    .pitch-slot:hover {
+      transform: translate(-50%, -50%) scale(1.06);
+      z-index: 20;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(0, 240, 255, 0.35); }
+      50% { box-shadow: 0 0 28px rgba(0, 240, 255, 0.85); }
+    }
+    .pulse-cyan { animation: pulseGlow 1.8s infinite ease-in-out; }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop { animation: popIn 0.28s ease-out; }
+
+    /* Custom scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #00f0ff; }
+  </style>
+</head>
+<body class="pb-12">
+
+  <!-- Top Navigation / Status Header -->
+  <header class="sticky top-0 z-40 border-b border-slate-700/60 bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-pink-500 flex items-center justify-center shadow-lg shadow-cyan-500/25 text-xl">
+          ⚽
+        </div>
+        <div>
+          <h1 class="font-display text-lg sm:text-xl font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-lime-300 to-amber-300">
+            FOOTBALL AUCTION ARENA
+          </h1>
+          <p class="text-[11px] text-slate-400 uppercase tracking-widest font-semibold flex items-center gap-1.5 flex-wrap">
+            <span id="headerSubtitle">Setup & Club Identity</span>
+            <span class="text-slate-600">•</span>
+            <span class="text-pink-400 font-display tracking-wide normal-case">by Priyam</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Phase Stepper -->
+      <div class="flex items-center gap-1.5 sm:gap-2 text-xs font-display font-bold flex-wrap">
+        <span id="step1" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">1. CORE DRAFT</span>
+        <span class="text-slate-600">›</span>
+        <span id="step2" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">2. LIVE AUCTION</span>
+        <span class="text-slate-600">›</span>
+        <span id="step3" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">3. FORMATION</span>
+        <button id="openReviewNavBtn" type="button"
+          class="ml-1 px-3 py-1 rounded-full bg-amber-500/20 hover:bg-amber-400 hover:text-slate-950 text-amber-300 border border-amber-400/50 transition cursor-pointer flex items-center gap-1">
+          <span>⭐</span> RATE & REVIEW
+        </button>
+      </div>
+      </div>
+
+      <!-- Phase Stepper -->
+      <div class="flex items-center gap-1.5 sm:gap-2 text-xs font-display font-bold">
+        <span id="step1" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">1. CORE DRAFT</span>
+        <span class="text-slate-600">›</span>
+        <span id="step2" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">2. LIVE AUCTION</span>
+        <span class="text-slate-600">›</span>
+        <span id="step3" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">3. FORMATION</span>
+      </div>
+
+      <!-- User Quick Stats -->
+      <div id="headerStats" class="hidden items-center gap-3 text-xs sm:text-sm font-semibold">
+        <div class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 flex items-center gap-1.5">
+          <span>💰</span>
+          <span id="headerPurse">$150M</span>
+        </div>
+        <div class="px-3 py-1.5 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 flex items-center gap-1.5">
+          <span>👥</span>
+          <span id="headerSquad">0 / 11</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <main class="max-w-7xl mx-auto px-4 pt-6">
+
+    <!-- ==================== SETUP SCREEN ==================== -->
+    <section id="setupScreen" class="animate-pop max-w-3xl mx-auto mt-6">
+      <div class="glass-panel rounded-3xl p-6 sm:p-10 border border-cyan-400/30 relative overflow-hidden">
+        <div class="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -left-24 w-64 h-64 rounded-full bg-pink-500/15 blur-3xl pointer-events-none"></div>
+
+        <div class="text-center mb-8">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
+            🏆 3-Phase Ultimate Auction Experience
+          </div>
+          <h2 class="font-display text-3xl sm:text-5xl font-bold text-white leading-tight">
+            Build Your <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-lime-400">Dream XI</span>
+          </h2>
+          <div class="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-pink-500/15 border border-pink-400/40 text-pink-300 font-display text-xs sm:text-sm font-bold tracking-wide">
+            <span>🎮</span> by Priyam
+          </div>
+          <p class="text-slate-300 mt-3 text-sm sm:text-base max-w-xl mx-auto">
+            Draft 4 marquee core icons via sealed bids against 3 AI clubs, battle in a live rapid-fire auction to complete your squad, and arrange your winning formation on the glowing pitch!
+          </p>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-4 mb-6">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-cyan-300 mb-2">Your Club Name</label>
+            <input id="clubNameInput" type="text" maxlength="20" value="Nova Strikers FC"
+              class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-600 focus:border-cyan-400 focus:outline-none text-white font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-cyan-300 mb-2">Target Squad Size (y)</label>
+            <select id="squadSizeSelect"
+              class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-600 focus:border-cyan-400 focus:outline-none text-white font-semibold">
+              <option value="11" selected>11 Players (Full Starting XI)</option>
+              <option value="13">13 Players (Starting XI + 2 Subs)</option>
+              <option value="14">14 Players (Starting XI + 3 Subs)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 mb-8">
+          <div class="rounded-2xl bg-slate-900/70 border border-slate-700/80 p-3 text-center">
+            <div class="text-2xl mb-1">🕵️</div>
+            <div class="font-display text-xs sm:text-sm font-bold text-amber-300">Phase 1</div>
+            <div class="text-[11px] text-slate-400">Sealed Core Draft</div>
+          </div>
+          <div class="rounded-2xl bg-slate-900/70 border border-slate-700/80 p-3 text-center">
+            <div class="text-2xl mb-1">🔨</div>
+            <div class="font-display text-xs sm:text-sm font-bold text-cyan-300">Phase 2</div>
+            <div class="text-[11px] text-slate-400">Live Main Auction</div>
+          </div>
+          <div class="rounded-2xl bg-slate-900/70 border border-slate-700/80 p-3 text-center">
+            <div class="text-2xl mb-1">📋</div>
+            <div class="font-display text-xs sm:text-sm font-bold text-lime-300">Phase 3</div>
+            <div class="text-[11px] text-slate-400">Pitch Tactics & Cup</div>
+          </div>
+        </div>
+
+        <div class="text-center">
+          <button id="startGameBtn"
+            class="w-full sm:w-auto px-10 py-4 rounded-2xl font-display text-lg font-bold tracking-wide text-slate-950 bg-gradient-to-r from-cyan-400 via-lime-400 to-emerald-400 hover:brightness-110 active:scale-95 transition shadow-xl shadow-cyan-500/30 cursor-pointer">
+            ENTER CORE DRAFT →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PHASE 1: CORE DRAFT ==================== -->
+    <section id="draftScreen" class="hidden animate-pop">
+      <div class="glass-panel rounded-2xl p-4 sm:p-5 mb-5 flex flex-wrap items-center justify-between gap-4 border border-amber-400/30">
+        <div>
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-amber-300 flex items-center gap-2">
+            <span>👑</span> PHASE 1: SEALED CORE DRAFT
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-300 mt-0.5">
+            Select up to <strong class="text-white">4 Core Players</strong> and set a sealed bid for each. Highest bidder wins the card — outbid targets go to AI clubs!
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="px-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-xs sm:text-sm">
+            <span class="text-slate-400">Selected:</span>
+            <span id="draftSelectedCount" class="font-display font-bold text-lime-400 ml-1">0 / 4</span>
+          </div>
+          <div class="px-3.5 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-xs sm:text-sm">
+            <span class="text-slate-400">Committed:</span>
+            <span id="draftCommittedAmt" class="font-display font-bold text-amber-300 ml-1">$0M</span>
+          </div>
+          <button id="resolveDraftBtn"
+            class="px-5 py-2.5 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 hover:brightness-110 active:scale-95 transition shadow-lg shadow-amber-500/25 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+            RESOLVE CORE DRAFT ⚡
+          </button>
+        </div>
+      </div>
+
+      <!-- Core Player Pool Grid -->
+      <div id="corePoolGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+    </section>
+
+    <!-- Draft Results Modal -->
+    <div id="draftResultsModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="glass-panel rounded-3xl max-w-4xl w-full max-h-[88vh] flex flex-col border border-amber-400/40 animate-pop overflow-hidden">
+        <div class="p-5 border-b border-slate-700 flex items-center justify-between bg-slate-900/60">
+          <div>
+            <h3 class="font-display text-2xl font-bold text-amber-300">⚡ Core Draft Results</h3>
+            <p class="text-xs text-slate-300">Sealed bids revealed across all 4 clubs</p>
+          </div>
+          <button id="goToAuctionBtn"
+            class="px-5 py-2.5 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-cyan-400 to-lime-400 text-slate-950 hover:brightness-110 active:scale-95 transition cursor-pointer">
+            START LIVE AUCTION →
+          </button>
+        </div>
+        <div id="draftResultsBody" class="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+    </div>
+
+    <!-- ==================== PHASE 2: LIVE MAIN AUCTION ==================== -->
+    <section id="auctionScreen" class="hidden animate-pop">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- Left / Center Main Auction Stage -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+          <div class="glass-panel rounded-3xl p-5 sm:p-6 border border-cyan-400/35 relative overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-700/70">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-full bg-pink-500/20 border border-pink-400/50 text-pink-300 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-pink-400 animate-ping"></span> LIVE LOT
+                </span>
+                <span id="auctionLotProgress" class="text-xs font-semibold text-slate-400">Lot 1</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="skipToEndBtn"
+                  class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-300 cursor-pointer transition">
+                  Auto-Fill & Go to Tactics ⏭
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+              <!-- Player Card Spotlight -->
+              <div class="md:col-span-5 flex justify-center" id="activeAuctionCard"></div>
+
+              <!-- Live Bidding Controls -->
+              <div class="md:col-span-7 flex flex-col gap-4">
+                <!-- Current Bid Banner -->
+                <div class="rounded-2xl bg-slate-900/90 border border-cyan-400/40 p-4 pulse-cyan">
+                  <div class="flex items-center justify-between text-xs uppercase tracking-wider text-slate-400 font-bold mb-1">
+                    <span>Current Highest Bid</span>
+                    <span>Timer</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-3">
+                    <div>
+                      <div id="liveBidAmount" class="font-display text-4xl font-bold text-lime-400">$0M</div>
+                      <div id="liveBidLeader" class="text-xs sm:text-sm font-semibold text-cyan-300 mt-0.5">Opening Bid</div>
+                    </div>
+                    <div class="w-16 h-16 rounded-2xl bg-slate-800 border-2 border-cyan-400 flex flex-col items-center justify-center">
+                      <span id="auctionTimer" class="font-display text-2xl font-bold text-white">12</span>
+                      <span class="text-[9px] uppercase text-slate-400 font-bold">SEC</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Quick Bid Buttons -->
+                <div>
+                  <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold mb-2">Place Your Bid</div>
+                  <div class="grid grid-cols-4 gap-2">
+                    <button data-inc="1" class="bid-inc-btn py-3 rounded-xl font-display font-bold text-sm bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/60 text-cyan-200 transition active:scale-95 cursor-pointer">+$1M</button>
+                    <button data-inc="2" class="bid-inc-btn py-3 rounded-xl font-display font-bold text-sm bg-cyan-500/20 hover:bg-cyan-400 hover:text-slate-950 border border-cyan-400/60 text-cyan-200 transition active:scale-95 cursor-pointer">+$2M</button>
+                    <button data-inc="5" class="bid-inc-btn py-3 rounded-xl font-display font-bold text-sm bg-amber-500/20 hover:bg-amber-400 hover:text-slate-950 border border-amber-400/60 text-amber-200 transition active:scale-95 cursor-pointer">+$5M</button>
+                    <button data-inc="10" class="bid-inc-btn py-3 rounded-xl font-display font-bold text-sm bg-pink-500/20 hover:bg-pink-400 hover:text-slate-950 border border-pink-400/60 text-pink-200 transition active:scale-95 cursor-pointer">+$10M</button>
+                  </div>
+                </div>
+
+                <!-- Pass / Next -->
+                <div class="flex gap-2.5">
+                  <button id="passLotBtn"
+                    class="flex-1 py-3 rounded-xl font-display font-bold text-sm bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition cursor-pointer">
+                    PASS / SELL NOW
+                  </button>
+                  <button id="soldNextBtn"
+                    class="hidden flex-1 py-3 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-lime-400 to-emerald-400 text-slate-950 hover:brightness-110 transition cursor-pointer">
+                    NEXT PLAYER →
+                  </button>
+                </div>
+
+                <!-- Mini Event Feed -->
+                <div id="bidFeed" class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 h-28 overflow-y-auto text-xs flex flex-col gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- User's Current Squad Preview Strip -->
+          <div class="glass-panel rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-display text-sm font-bold text-cyan-300 uppercase tracking-wider">Your Signed Players</h3>
+              <span id="userPosCounts" class="text-[11px] text-slate-400 font-semibold"></span>
+            </div>
+            <div id="auctionUserSquadStrip" class="flex gap-2 overflow-x-auto pb-1"></div>
+          </div>
+        </div>
+
+        <!-- Right Sidebar: All Teams Live Tracker -->
+        <aside class="lg:col-span-4 flex flex-col gap-3">
+          <div class="glass-panel rounded-2xl p-4 border border-slate-700/80">
+            <h3 class="font-display text-base font-bold text-white mb-3 flex items-center gap-2">
+              <span>📊</span> Live Club Standings
+            </h3>
+            <div id="teamsSidebar" class="flex flex-col gap-3"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+        <div class="p-4 border-t border-slate-700 flex flex-wrap justify-between gap-2 bg-slate-900/50">
+          <button id="openReviewFromCupBtn" type="button" class="px-5 py-2 rounded-xl font-display font-bold text-sm bg-amber-500/20 hover:bg-amber-400 hover:text-slate-950 border border-amber-400/60 text-amber-200 transition cursor-pointer">
+            ⭐ Rate & Review (out of 5)
+          </button>
+          <button id="restartGameBtn" class="px-5 py-2 rounded-xl font-display font-bold text-sm bg-gradient-to-r from-cyan-400 to-lime-400 text-slate-950 hover:brightness-110 cursor-pointer">
+            Play New Auction ↻
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== REVIEW PAGE (OUT OF 5) ==================== -->
+    <section id="reviewScreen" class="hidden animate-pop max-w-5xl mx-auto">
+      <div class="glass-panel rounded-3xl p-5 sm:p-7 border border-amber-400/40 mb-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-pink-400 to-cyan-300 flex items-center gap-2">
+            <span>⭐</span> Rate & Review Arena
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-300 mt-1">
+            Share your feedback for <span class="font-display font-bold text-pink-300">Football Auction Arena by Priyam</span>!
+          </p>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="px-4 py-2 rounded-2xl bg-slate-900/90 border border-amber-400/40 text-center">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Average Rating</div>
+            <div class="font-display text-2xl font-bold text-amber-300">
+              <span id="avgRatingDisplay">0.0</span><span class="text-sm text-slate-400"> / 5</span>
+            </div>
+          </div>
+          <button id="backFromReviewBtn" type="button"
+            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs sm:text-sm font-display font-bold text-cyan-200 cursor-pointer transition">
+            ← Back to Game
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Review Submission Form -->
+        <div class="lg:col-span-5">
+          <div class="glass-panel rounded-3xl p-5 sm:p-6 border border-cyan-400/30">
+            <h3 class="font-display text-lg font-bold text-white mb-4">Leave Your Rating</h3>
+
+            <!-- 5-Star Selector -->
+            <div class="mb-4">
+              <label class="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">Your Score (out of 5)</label>
+              <div id="starSelector" class="flex items-center gap-2">
+                <button type="button" data-star="1" class="star-btn text-3xl sm:text-4xl transition transform hover:scale-110 cursor-pointer text-slate-600">★</button>
+                <button type="button" data-star="2" class="star-btn text-3xl sm:text-4xl transition transform hover:scale-110 cursor-pointer text-slate-600">★</button>
+                <button type="button" data-star="3" class="star-btn text-3xl sm:text-4xl transition transform hover:scale-110 cursor-pointer text-slate-600">★</button>
+                <button type="button" data-star="4" class="star-btn text-3xl sm:text-4xl transition transform hover:scale-110 cursor-pointer text-slate-600">★</button>
+                <button type="button" data-star="5" class="star-btn text-3xl sm:text-4xl transition transform hover:scale-110 cursor-pointer text-slate-600">★</button>
+              </div>
+              <div id="selectedRatingLabel" class="text-xs font-semibold text-amber-300 mt-1.5">Tap a star to rate (1–5)</div>
+            </div>
+
+            <!-- Quick Rating Tags -->
+            <div class="mb-4">
+              <label class="block text-xs font-bold uppercase tracking-wider text-cyan-300 mb-2">Quick Tags (Optional)</label>
+              <div id="quickTagsContainer" class="flex flex-wrap gap-2">
+                <button type="button" data-tag="Fun Gameplay" class="tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 border border-slate-700 text-slate-300 hover:border-cyan-400 cursor-pointer transition">Fun Gameplay</button>
+                <button type="button" data-tag="Great UI" class="tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 border border-slate-700 text-slate-300 hover:border-cyan-400 cursor-pointer transition">Great UI</button>
+                <button type="button" data-tag="Smart AI" class="tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 border border-slate-700 text-slate-300 hover:border-cyan-400 cursor-pointer transition">Smart AI</button>
+                <button type="button" data-tag="Balanced Auction" class="tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 border border-slate-700 text-slate-300 hover:border-cyan-400 cursor-pointer transition">Balanced Auction</button>
+              </div>
+            </div>
+
+            <!-- Reviewer Name -->
+            <div class="mb-4">
+              <label for="reviewerNameInput" class="block text-xs font-bold uppercase tracking-wider text-cyan-300 mb-2">Your Name</label>
+              <input id="reviewerNameInput" type="text" maxlength="30" placeholder="e.g., Arjun"
+                class="w-full px-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-600 focus:border-cyan-400 focus:outline-none text-white text-sm font-medium" />
+            </div>
+
+            <!-- Comment Box -->
+            <div class="mb-5">
+              <label for="reviewCommentInput" class="block text-xs font-bold uppercase tracking-wider text-cyan-300 mb-2">Comment</label>
+              <textarea id="reviewCommentInput" rows="3" maxlength="260" placeholder="What did you love about the auction, draft, or pitch tactics?"
+                class="w-full px-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-600 focus:border-cyan-400 focus:outline-none text-white text-sm resize-none"></textarea>
+            </div>
+
+            <button id="submitReviewBtn" type="button"
+              class="w-full py-3 rounded-xl font-display font-bold text-sm tracking-wide text-slate-950 bg-gradient-to-r from-amber-400 via-lime-400 to-cyan-400 hover:brightness-110 active:scale-95 transition shadow-lg shadow-amber-500/25 cursor-pointer">
+              SUBMIT REVIEW ★
+            </button>
+
+            <div id="reviewThankYou" class="hidden mt-4 p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/50 text-emerald-200 text-xs font-semibold text-center animate-pop">
+              🎉 Thank you for rating Football Auction Arena by Priyam!
+            </div>
+          </div>
+        </div>
+
+        <!-- Submitted Reviews List -->
+        <div class="lg:col-span-7">
+          <div class="glass-panel rounded-3xl p-5 sm:p-6 border border-slate-700/80 h-full flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-display text-lg font-bold text-white">Community Reviews</h3>
+              <span id="reviewCountBadge" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 text-xs font-bold">0 reviews</span>
+            </div>
+            <div id="reviewsList" class="flex flex-col gap-3 overflow-y-auto max-h-[460px] pr-1"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer Credit -->
+  <footer class="max-w-7xl mx-auto px-4 mt-10 pt-5 border-t border-slate-800/80 text-center">
+    <p class="text-xs sm:text-sm text-slate-400 font-medium">
+      Football Auction Arena — <span class="font-display font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-pink-400 to-amber-300">by Priyam</span>
+    </p>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // DATA & PLAYER POOL
+    // =========================================================================
+    const INITIAL_PURSE = 150; // $150M per club
+
+    const CORE_PLAYERS = [
+      { id: 'c1', name: 'K. Mbappé', pos: 'FWD', ovr: 92, atk: 95, def: 38, pac: 97, nat: '🇫🇷', style: 'Speedster', base: 24, tier: 'icon' },
+      { id: 'c2', name: 'E. Haaland', pos: 'FWD', ovr: 91, atk: 94, def: 45, pac: 89, nat: '🇳🇴', style: 'Poacher', base: 22, tier: 'icon' },
+      { id: 'c3', name: 'J. Bellingham', pos: 'MID', ovr: 90, atk: 88, def: 78, pac: 84, nat: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', style: 'Box-to-Box', base: 20, tier: 'icon' },
+      { id: 'c4', name: 'Vinícius Jr.', pos: 'FWD', ovr: 90, atk: 91, def: 36, pac: 95, nat: '🇧🇷', style: 'Dribbler', base: 21, tier: 'icon' },
+      { id: 'c5', name: 'K. De Bruyne', pos: 'MID', ovr: 91, atk: 92, def: 66, pac: 74, nat: '🇧🇪', style: 'Playmaker', base: 20, tier: 'icon' },
+      { id: 'c6', name: 'Rodri', pos: 'MID', ovr: 90, atk: 78, def: 89, pac: 68, nat: '🇪🇸', style: 'Anchor', base: 19, tier: 'epic' },
+      { id: 'c7', name: 'V. van Dijk', pos: 'DEF', ovr: 89, atk: 58, def: 92, pac: 78, nat: '🇳🇱', style: 'Wall', base: 18, tier: 'epic' },
+      { id: 'c8', name: 'R. Araújo', pos: 'DEF', ovr: 87, atk: 55, def: 89, pac: 83, nat: '🇺🇾', style: 'Stopper', base: 15, tier: 'epic' },
+      { id: 'c9', name: 'Alisson', pos: 'GK', ovr: 89, atk: 30, def: 90, pac: 65, nat: '🇧🇷', style: 'Sweeper GK', base: 15, tier: 'epic' },
+      { id: 'c10', name: 'T. Courtois', pos: 'GK', ovr: 90, atk: 28, def: 92, pac: 58, nat: '🇧🇪', style: 'Shot Stopper', base: 16, tier: 'icon' },
+      { id: 'c11', name: 'L. Yamal', pos: 'FWD', ovr: 87, atk: 88, def: 42, pac: 90, nat: '🇪🇸', style: 'Winger', base: 17, tier: 'epic' },
+      { id: 'c12', name: 'W. Saliba', pos: 'DEF', ovr: 87, atk: 52, def: 89, pac: 82, nat: '🇫🇷', style: 'Ball-Playing', base: 16, tier: 'epic' }
+    ];
+
+    const AUCTION_POOL_RAW = [
+      // Strikers / Wingers (FWD)
+      { name: 'L. Martínez', pos: 'FWD', ovr: 86, atk: 88, def: 48, pac: 83, nat: '🇦🇷', style: 'Finisher', base: 10 },
+      { name: 'B. Saka', pos: 'FWD', ovr: 86, atk: 87, def: 62, pac: 86, nat: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', style: 'Inside Fwd', base: 11 },
+      { name: 'M. Salah', pos: 'FWD', ovr: 88, atk: 90, def: 45, pac: 89, nat: '🇪🇬', style: 'Talisman', base: 13 },
+      { name: 'R. Leão', pos: 'FWD', ovr: 85, atk: 86, def: 35, pac: 94, nat: '🇵🇹', style: 'Sprinter', base: 9 },
+      { name: 'V. Osimhen', pos: 'FWD', ovr: 86, atk: 88, def: 42, pac: 90, nat: '🇳🇬', style: 'Target Man', base: 10 },
+      { name: 'K. Kvaratskhelia', pos: 'FWD', ovr: 85, atk: 86, def: 44, pac: 86, nat: '🇬🇪', style: 'Magician', base: 9 },
+      { name: 'J. Álvarez', pos: 'FWD', ovr: 84, atk: 85, def: 58, pac: 84, nat: '🇦🇷', style: 'Presser', base: 8 },
+      { name: 'C. Palmer', pos: 'FWD', ovr: 85, atk: 87, def: 50, pac: 82, nat: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', style: 'Ice Cold', base: 9 },
+      { name: 'Son Heung-min', pos: 'FWD', ovr: 86, atk: 88, def: 45, pac: 88, nat: '🇰🇷', style: 'Clinical', base: 10 },
+      { name: 'A. Isak', pos: 'FWD', ovr: 84, atk: 86, def: 40, pac: 86, nat: '🇸🇪', style: 'Agile', base: 8 },
+      { name: 'O. Dembélé', pos: 'FWD', ovr: 84, atk: 85, def: 38, pac: 93, nat: '🇫🇷', style: 'Trickster', base: 8 },
+      { name: 'D. Núñez', pos: 'FWD', ovr: 82, atk: 84, def: 45, pac: 90, nat: '🇺🇾', style: 'Engine', base: 6 },
+      { name: 'S. Gnabry', pos: 'FWD', ovr: 82, atk: 83, def: 46, pac: 83, nat: '🇩🇪', style: 'Wide Fwd', base: 6 },
+      { name: 'M. Thuram', pos: 'FWD', ovr: 83, atk: 84, def: 48, pac: 87, nat: '🇫🇷', style: 'Physical', base: 7 },
+      // Midfielders (MID)
+      { name: 'Pedri', pos: 'MID', ovr: 86, atk: 84, def: 72, pac: 80, nat: '🇪🇸', style: 'Maestro', base: 10 },
+      { name: 'F. Valverde', pos: 'MID', ovr: 87, atk: 84, def: 82, pac: 88, nat: '🇺🇾', style: 'Engine', base: 12 },
+      { name: 'J. Musiala', pos: 'MID', ovr: 86, atk: 87, def: 64, pac: 86, nat: '🇩🇪', style: 'Silky', base: 11 },
+      { name: 'M. Ødegaard', pos: 'MID', ovr: 87, atk: 88, def: 68, pac: 78, nat: '🇳🇴', style: 'Creator', base: 11 },
+      { name: 'D. Rice', pos: 'MID', ovr: 86, atk: 74, def: 86, pac: 76, nat: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', style: 'Destroyer', base: 10 },
+      { name: 'N. Barella', pos: 'MID', ovr: 86, atk: 82, def: 80, pac: 82, nat: '🇮🇹', style: 'Dynamo', base: 10 },
+      { name: 'F. Wirtz', pos: 'MID', ovr: 87, atk: 88, def: 58, pac: 83, nat: '🇩🇪', style: 'Wonderkid', base: 12 },
+      { name: 'E. Camavinga', pos: 'MID', ovr: 83, atk: 76, def: 82, pac: 84, nat: '🇫🇷', style: 'Versatile', base: 7 },
+      { name: 'B. Fernandes', pos: 'MID', ovr: 86, atk: 88, def: 69, pac: 76, nat: '🇵🇹', style: 'Visionary', base: 10 },
+      { name: 'F. de Jong', pos: 'MID', ovr: 85, atk: 81, def: 78, pac: 82, nat: '🇳🇱', style: 'Carrier', base: 9 },
+      { name: 'A. Mac Allister', pos: 'MID', ovr: 84, atk: 82, def: 77, pac: 74, nat: '🇦🇷', style: 'Controller', base: 8 },
+      { name: 'B. Guimarães', pos: 'MID', ovr: 84, atk: 79, def: 81, pac: 72, nat: '🇧🇷', style: 'Gritty', base: 8 },
+      { name: 'Gavi', pos: 'MID', ovr: 83, atk: 77, def: 76, pac: 80, nat: '🇪🇸', style: 'Fighter', base: 7 },
+      { name: 'T. Reijnders', pos: 'MID', ovr: 82, atk: 79, def: 74, pac: 80, nat: '🇳🇱', style: 'Shuttle', base: 6 },
+      { name: 'L. Modrić', pos: 'MID', ovr: 84, atk: 85, def: 72, pac: 68, nat: '🇭🇷', style: 'Legend', base: 7 },
+      { name: 'Vitinha', pos: 'MID', ovr: 83, atk: 81, def: 73, pac: 78, nat: '🇵🇹', style: 'Tempo', base: 7 },
+      // Defenders (DEF)
+      { name: 'R. Dias', pos: 'DEF', ovr: 87, atk: 50, def: 90, pac: 72, nat: '🇵🇹', style: 'Leader', base: 10 },
+      { name: 'A. Hakimi', pos: 'DEF', ovr: 85, atk: 80, def: 78, pac: 94, nat: '🇲🇦', style: 'Rocket RB', base: 9 },
+      { name: 'T. Hernández', pos: 'DEF', ovr: 86, atk: 81, def: 81, pac: 94, nat: '🇫🇷', style: 'Attack LB', base: 10 },
+      { name: 'T. Alexander-Arnold', pos: 'DEF', ovr: 85, atk: 85, def: 75, pac: 78, nat: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', style: 'Crosser', base: 9 },
+      { name: 'A. Rüdiger', pos: 'DEF', ovr: 86, atk: 52, def: 88, pac: 84, nat: '🇩🇪', style: 'Warrior', base: 9 },
+      { name: 'A. Bastoni', pos: 'DEF', ovr: 85, atk: 64, def: 87, pac: 76, nat: '🇮🇹', style: 'Left CB', base: 8 },
+      { name: 'J. Koundé', pos: 'DEF', ovr: 85, atk: 66, def: 86, pac: 84, nat: '🇫🇷', style: 'Lockdown', base: 8 },
+      { name: 'A. Davies', pos: 'DEF', ovr: 83, atk: 76, def: 76, pac: 95, nat: '🇨🇦', style: 'Flash LB', base: 7 },
+      { name: 'Gabriel', pos: 'DEF', ovr: 85, atk: 56, def: 88, pac: 74, nat: '🇧🇷', style: 'Aerial', base: 8 },
+      { name: 'J. Gvardiol', pos: 'DEF', ovr: 84, atk: 66, def: 85, pac: 81, nat: '🇭🇷', style: 'Modern CB', base: 8 },
+      { name: 'D. Carvajal', pos: 'DEF', ovr: 84, atk: 72, def: 82, pac: 80, nat: '🇪🇸', style: 'Big Game', base: 7 },
+      { name: 'É. Militão', pos: 'DEF', ovr: 84, atk: 54, def: 86, pac: 85, nat: '🇧🇷', style: 'Recovery', base: 8 },
+      { name: 'M. van de Ven', pos: 'DEF', ovr: 82, atk: 50, def: 83, pac: 91, nat: '🇳🇱', style: 'Turbo CB', base: 6 },
+      { name: 'K. Walker', pos: 'DEF', ovr: 82, atk: 64, def: 82, pac: 89, nat: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', style: 'Veteran', base: 6 },
+      { name: 'J. Stones', pos: 'DEF', ovr: 83, atk: 68, def: 84, pac: 72, nat: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', style: 'Libero', base: 7 },
+      { name: 'P. Cubarsí', pos: 'DEF', ovr: 81, atk: 55, def: 82, pac: 78, nat: '🇪🇸', style: 'Prodigy', base: 6 },
+      // Goalkeepers (GK)
+      { name: 'Ederson', pos: 'GK', ovr: 87, atk: 40, def: 87, pac: 68, nat: '🇧🇷', style: 'Distributor', base: 9 },
+      { name: 'G. Donnarumma', pos: 'GK', ovr: 87, atk: 24, def: 89, pac: 56, nat: '🇮🇹', style: 'Giant', base: 9 },
+      { name: 'M. ter Stegen', pos: 'GK', ovr: 86, atk: 34, def: 87, pac: 58, nat: '🇩🇪', style: 'Reflexes', base: 8 },
+      { name: 'M. Maignan', pos: 'GK', ovr: 86, atk: 30, def: 88, pac: 62, nat: '🇫🇷', style: 'Commanding', base: 8 },
+      { name: 'E. Martínez', pos: 'GK', ovr: 85, atk: 28, def: 86, pac: 54, nat: '🇦🇷', style: 'Clutch GK', base: 8 },
+      { name: 'D. Raya', pos: 'GK', ovr: 83, atk: 32, def: 84, pac: 58, nat: '🇪🇸', style: 'Agile GK', base: 6 }
+    ];
+
+    const FORMATIONS = {
+      '4-3-3': [
+        { role: 'GK',  x: 50, y: 89, label: 'GK' },
+        { role: 'DEF', x: 16, y: 71, label: 'LB' },
+        { role: 'DEF', x: 38, y: 74, label: 'CB' },
+        { role: 'DEF', x: 62, y: 74, label: 'CB' },
+        { role: 'DEF', x: 84, y: 71, label: 'RB' },
+        { role: 'MID', x: 26, y: 49, label: 'CM' },
+        { role: 'MID', x: 50, y: 53, label: 'CDM' },
+        { role: 'MID', x: 74, y: 49, label: 'CM' },
+        { role: 'FWD', x: 20, y: 24, label: 'LW' },
+        { role: 'FWD', x: 50, y: 18, label: 'ST' },
+        { role: 'FWD', x: 80, y: 24, label: 'RW' }
+      ],
+      '4-4-2': [
+        { role: 'GK',  x: 50, y: 89, label: 'GK' },
+        { role: 'DEF', x: 16, y: 72, label: 'LB' },
+        { role: 'DEF', x: 38, y: 74, label: 'CB' },
+        { role: 'DEF', x: 62, y: 74, label: 'CB' },
+        { role: 'DEF', x: 84, y: 72, label: 'RB' },
+        { role: 'MID', x: 16, y: 48, label: 'LM' },
+        { role: 'MID', x: 39, y: 50, label: 'CM' },
+        { role: 'MID', x: 61, y: 50, label: 'CM' },
+        { role: 'MID', x: 84, y: 48, label: 'RM' },
+        { role: 'FWD', x: 35, y: 22, label: 'ST' },
+        { role: 'FWD', x: 65, y: 22, label: 'ST' }
+      ],
+      '3-5-2': [
+        { role: 'GK',  x: 50, y: 89, label: 'GK' },
+        { role: 'DEF', x: 26, y: 74, label: 'CB' },
+        { role: 'DEF', x: 50, y: 76, label: 'CB' },
+        { role: 'DEF', x: 74, y: 74, label: 'CB' },
+        { role: 'MID', x: 14, y: 49, label: 'LM' },
+        { role: 'MID', x: 34, y: 54, label: 'CM' },
+        { role: 'MID', x: 50, y: 42, label: 'CAM' },
+        { role: 'MID', x: 66, y: 54, label: 'CM' },
+        { role: 'MID', x: 86, y: 49, label: 'RM' },
+        { role: 'FWD', x: 36, y: 21, label: 'ST' },
+        { role: 'FWD', x: 64, y: 21, label: 'ST' }
+      ],
+      '4-2-3-1': [
+        { role: 'GK',  x: 50, y: 89, label: 'GK' },
+        { role: 'DEF', x: 16, y: 72, label: 'LB' },
+        { role: 'DEF', x: 38, y: 74, label: 'CB' },
+        { role: 'DEF', x: 62, y: 74, label: 'CB' },
+        { role: 'DEF', x: 84, y: 72, label: 'RB' },
+        { role: 'MID', x: 36, y: 56, label: 'CDM' },
+        { role: 'MID', x: 64, y: 56, label: 'CDM' },
+        { role: 'MID', x: 20, y: 36, label: 'LAM' },
+        { role: 'MID', x: 50, y: 34, label: 'CAM' },
+        { role: 'MID', x: 80, y: 36, label: 'RAM' },
+        { role: 'FWD', x: 50, y: 17, label: 'ST' }
+      ]
+    };
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    const state = {
+      phase: 'setup',
+      targetSquadSize: 11,
+      teams: [],
+      coreSelections: {}, // playerId -> bid amount
+      auctionQueue: [],
+      auctionIndex: 0,
+      currentLot: null,
+      currentBid: 0,
+      currentLeaderId: null,
+      timer: 12,
+      timerInterval: null,
+      aiBidTimeout: null,
+      lotSold: false,
+      formationKey: '4-3-3',
+      pitchAssignments: new Array(11).fill(null), // player objects or null
+      selectedSource: null // { type: 'pitch'|'bench', indexOrId }
+    };
+
+    function getTier(ovr) {
+      if (ovr >= 90) return 'icon';
+      if (ovr >= 87) return 'epic';
+      if (ovr >= 84) return 'rare';
+      return 'std';
+    }
+
+    function getPosBadgeClass(pos) {
+      switch (pos) {
+        case 'FWD': return 'bg-pink-500/25 text-pink-300 border-pink-400/50';
+        case 'MID': return 'bg-cyan-500/25 text-cyan-300 border-cyan-400/50';
+        case 'DEF': return 'bg-emerald-500/25 text-emerald-300 border-emerald-400/50';
+        default:    return 'bg-amber-500/25 text-amber-300 border-amber-400/50';
+      }
+    }
+
+    function getAvatarEmoji(pos) {
+      if (pos === 'GK') return '🧤';
+      if (pos === 'DEF') return '🛡️';
+      if (pos === 'MID') return '🎯';
+      return '⚡';
+    }
+
+    function showToast(msg, color = 'cyan') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        cyan: 'border-cyan-400/60 text-cyan-200 bg-slate-900/95',
+        lime: 'border-lime-400/60 text-lime-200 bg-slate-900/95',
+        amber: 'border-amber-400/60 text-amber-200 bg-slate-900/95',
+        pink: 'border-pink-400/60 text-pink-200 bg-slate-900/95'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold shadow-xl animate-pop ${colors[color] || colors.cyan}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.3s'; setTimeout(() => el.remove(), 300); }, 2800);
+    }
+
+    function updateHeader() {
+      const user = state.teams[0];
+      const headerStats = document.getElementById('headerStats');
+      if (user) {
+        headerStats.classList.remove('hidden');
+        headerStats.classList.add('flex');
+        document.getElementById('headerPurse').textContent = `$${user.purse}M`;
+        document.getElementById('headerSquad').textContent = `${user.squad.length} / ${state.targetSquadSize}`;
+      }
+
+      const steps = ['step1', 'step2', 'step3'];
+      const phaseMap = { setup: -1, draft: 0, auction: 1, formation: 2 };
+      const activeIdx = phaseMap[state.phase];
+      steps.forEach((id, i) => {
+        const el = document.getElementById(id);
+        if (i === activeIdx) {
+          el.className = 'px-2.5 py-1 rounded-full bg-gradient-to-r from-cyan-400 to-lime-400 text-slate-950 font-bold shadow-md shadow-cyan-400/30';
+        } else if (i < activeIdx) {
+          el.className = 'px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
+        } else {
+          el.className = 'px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+        }
+      });
+
+      const titles = {
+        setup: 'Setup & Club Identity',
+        draft: 'Phase 1 • Sealed Core Draft',
+        auction: 'Phase 2 • Live Main Auction',
+        formation: 'Phase 3 • Squad Formation & Tactics'
+      };
+      document.getElementById('headerSubtitle').textContent = titles[state.phase];
+    }
+
+    function renderFutCardHTML(p, opts = {}) {
+      const tier = p.tier || getTier(p.ovr);
+      const compact = opts.compact || false;
+      const badgeClass = getPosBadgeClass(p.pos);
+      const selectedClass = opts.selected ? 'card-selected' : '';
+      return `
+        <div class="fut-card card-shine card-tier-${tier} ${selectedClass} ${compact ? 'p-3' : 'p-4'} w-full">
+          <div class="flex items-start justify-between mb-2">
+            <div>
+              <div class="font-display ${compact ? 'text-2xl' : 'text-3xl'} font-bold leading-none text-white">${p.ovr}</div>
+              <div class="inline-block mt-1 px-2 py-0.5 rounded-md border text-[10px] font-bold tracking-wider ${badgeClass}">${p.pos}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-xl leading-none">${p.nat}</div>
+              <div class="text-[10px] text-slate-300 font-semibold mt-1 uppercase tracking-wide">${p.style}</div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-center my-2">
+            <div class="${compact ? 'w-11 h-11 text-2xl' : 'w-16 h-16 text-4xl'} rounded-full bg-white/10 border border-white/25 flex items-center justify-center shadow-inner">
+              ${getAvatarEmoji(p.pos)}
+            </div>
+          </div>
+
+          <div class="text-center mb-2.5">
+            <div class="font-display ${compact ? 'text-sm' : 'text-base'} font-bold text-white truncate">${p.name}</div>
+            <div class="text-[11px] text-amber-300 font-semibold">Base: $${p.base}M</div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 text-center pt-2 border-t border-white/15">
+            <div class="bg-black/25 rounded-lg py-1">
+              <div class="text-[9px] text-slate-300 font-bold">ATK</div>
+              <div class="font-display text-xs font-bold text-pink-300">${p.atk}</div>
+            </div>
+            <div class="bg-black/25 rounded-lg py-1">
+              <div class="text-[9px] text-slate-300 font-bold">DEF</div>
+              <div class="font-display text-xs font-bold text-emerald-300">${p.def}</div>
+            </div>
+            <div class="bg-black/25 rounded-lg py-1">
+              <div class="text-[9px] text-slate-300 font-bold">PAC</div>
+              <div class="font-display text-xs font-bold text-cyan-300">${p.pac}</div>
+            </div>
+          </div>
+          ${opts.extraHtml || ''}
+        </div>
+      `;
+    }
+
+    function countPositions(squad) {
+      const counts = { GK: 0, DEF: 0, MID: 0, FWD: 0 };
+      squad.forEach(p => { if (counts[p.pos] !== undefined) counts[p.pos]++; });
+      return counts;
+    }
+
+    // =========================================================================
+    // INIT GAME
+    // =========================================================================
+    document.getElementById('startGameBtn').addEventListener('click', () => {
+      const userName = (document.getElementById('clubNameInput').value || 'Nova Strikers FC').trim();
+      state.targetSquadSize = parseInt(document.getElementById('squadSizeSelect').value, 10) || 11;
+
+      state.teams = [
+        { id: 0, name: userName, color: 'text-cyan-300', badge: 'bg-cyan-500/20 border-cyan-400/50', isUser: true, purse: INITIAL_PURSE, squad: [] },
+        { id: 1, name: 'Apex United', color: 'text-pink-300', badge: 'bg-pink-500/20 border-pink-400/50', isUser: false, purse: INITIAL_PURSE, squad: [] },
+        { id: 2, name: 'Neon City FC', color: 'text-lime-300', badge: 'bg-lime-500/20 border-lime-400/50', isUser: false, purse: INITIAL_PURSE, squad: [] },
+        { id: 3, name: 'Royal Titans', color: 'text-amber-300', badge: 'bg-amber-500/20 border-amber-400/50', isUser: false, purse: INITIAL_PURSE, squad: [] }
+      ];
+
+      state.coreSelections = {};
+      state.phase = 'draft';
+      document.getElementById('setupScreen').classList.add('hidden');
+      document.getElementById('draftScreen').classList.remove('hidden');
+      updateHeader();
+      renderCorePool();
+      showToast('Select up to 4 Core Players and place your sealed bids!', 'amber');
+    });
+
+    // =========================================================================
+    // PHASE 1: CORE DRAFT
+    // =========================================================================
+    function updateDraftSummary() {
+      const keys = Object.keys(state.coreSelections);
+      const total = keys.reduce((sum, k) => sum + state.coreSelections[k], 0);
+      document.getElementById('draftSelectedCount').textContent = `${keys.length} / 4`;
+      document.getElementById('draftCommittedAmt').textContent = `$${total}M`;
+      const btn = document.getElementById('resolveDraftBtn');
+      btn.disabled = keys.length === 0;
+    }
+
+    function renderCorePool() {
+      const grid = document.getElementById('corePoolGrid');
+      grid.innerHTML = '';
+
+      CORE_PLAYERS.forEach(p => {
+        const isSelected = state.coreSelections[p.id] !== undefined;
+        const bidVal = isSelected ? state.coreSelections[p.id] : p.base;
+
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = renderFutCardHTML(p, {
+          compact: true,
+          selected: isSelected,
+          extraHtml: `
+            <div class="mt-3 pt-2.5 border-t border-white/15 flex flex-col gap-2">
+              <button data-toggle="${p.id}"
+                class="w-full py-1.5 rounded-lg font-display font-bold text-xs tracking-wide cursor-pointer transition
+                ${isSelected ? 'bg-lime-400 text-slate-950' : 'bg-white/15 hover:bg-white/25 text-white border border-white/25'}">
+                ${isSelected ? '✓ SELECTED (CLICK TO REMOVE)' : '+ SELECT CORE TARGET'}
+              </button>
+              ${isSelected ? `
+                <div class="flex items-center justify-between gap-2 bg-slate-950/60 p-1.5 rounded-lg border border-lime-400/40">
+                  <span class="text-[10px] font-bold text-lime-300 uppercase">Your Bid</span>
+                  <div class="flex items-center gap-1">
+                    <button data-dec="${p.id}" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs cursor-pointer">-</button>
+                    <span class="font-display font-bold text-sm text-amber-300 w-12 text-center">$${bidVal}M</span>
+                    <button data-inc="${p.id}" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs cursor-pointer">+</button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `
+        });
+
+        wrapper.querySelector('[data-toggle]').addEventListener('click', () => {
+          if (isSelected) {
+            delete state.coreSelections[p.id];
+          } else {
+            const count = Object.keys(state.coreSelections).length;
+            if (count >= 4) {
+              showToast('You can select at most 4 Core Players!', 'pink');
+              return;
+            }
+            const committed = Object.values(state.coreSelections).reduce((a, b) => a + b, 0);
+            if (committed + p.base > INITIAL_PURSE - 20) {
+              showToast('Keep at least $20M reserved for the Live Main Auction!', 'amber');
+              return;
+            }
+            state.coreSelections[p.id] = p.base + 2;
+          }
+          renderCorePool();
+          updateDraftSummary();
+        });
+
+        const decBtn = wrapper.querySelector('[data-dec]');
+        const incBtn = wrapper.querySelector('[data-inc]');
+        if (decBtn) {
+          decBtn.addEventListener('click', () => {
+            if (state.coreSelections[p.id] > p.base) {
+              state.coreSelections[p.id] -= 1;
+              renderCorePool();
+              updateDraftSummary();
+            }
+          });
+        }
+        if (incBtn) {
+          incBtn.addEventListener('click', () => {
+            const committed = Object.values(state.coreSelections).reduce((a, b) => a + b, 0);
+            if (committed + 1 > INITIAL_PURSE - 10) {
+              showToast('Cannot commit entire purse — save funds for the main auction!', 'amber');
+              return;
+            }
+            state.coreSelections[p.id] += 1;
+            renderCorePool();
+            updateDraftSummary();
+          });
+        }
+
+        grid.appendChild(wrapper);
+      });
+      updateDraftSummary();
+    }
+
+    document.getElementById('resolveDraftBtn').addEventListener('click', () => {
+      // Generate AI sealed bids: each AI picks 4 random core players with competitive bids
+      const aiBids = {}; // playerId -> [{teamId, amount}]
+      CORE_PLAYERS.forEach(p => { aiBids[p.id] = []; });
+
+      // User bids
+      Object.entries(state.coreSelections).forEach(([pid, amt]) => {
+        aiBids[pid].push({ teamId: 0, amount: amt });
+      });
+
+      // AI bids
+      state.teams.filter(t => !t.isUser).forEach(ai => {
+        const shuffled = [...CORE_PLAYERS].sort(() => Math.random() - 0.5).slice(0, 4);
+        shuffled.forEach(p => {
+          const bid = p.base + Math.floor(Math.random() * 14) + 1;
+          aiBids[p.id].push({ teamId: ai.id, amount: bid });
+        });
+      });
+
+      // Resolve highest bid per player
+      const resultsBody = document.getElementById('draftResultsBody');
+      resultsBody.innerHTML = '';
+
+      CORE_PLAYERS.forEach(p => {
+        const bids = aiBids[p.id];
+        if (!bids.length) return;
+        bids.sort((a, b) => b.amount - a.amount);
+        const winnerBid = bids[0];
+        const winnerTeam = state.teams[winnerBid.teamId];
+        const userBidObj = bids.find(b => b.teamId === 0);
+
+        // Award player if winner has enough purse
+        let wonBy = null;
+        if (winnerTeam.purse >= winnerBid.amount) {
+          winnerTeam.purse -= winnerBid.amount;
+          winnerTeam.squad.push({ ...p, paid: winnerBid.amount });
+          wonBy = winnerTeam;
+        }
+
+        const userOutbid = userBidObj && (!wonBy || wonBy.id !== 0);
+        const userWon = wonBy && wonBy.id === 0;
+
+        const row = document.createElement('div');
+        row.className = `rounded-2xl p-3.5 border flex items-center justify-between gap-3 ${
+          userWon ? 'bg-emerald-500/15 border-emerald-400/50'
+          : userOutbid ? 'bg-pink-500/15 border-pink-400/50'
+          : 'bg-slate-900/80 border-slate-700'
+        }`;
+
+        row.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-xl shrink-0">${getAvatarEmoji(p.pos)}</div>
+            <div class="min-w-0">
+              <div class="font-display font-bold text-sm text-white truncate">${p.name} <span class="text-xs text-slate-400">(${p.ovr} ${p.pos})</span></div>
+              <div class="text-[11px] text-slate-300 mt-0.5">
+                ${userWon ? '✅ You won this Core Icon!' : userOutbid ? `❌ Outbid! (Your bid: $${userBidObj.amount}M)` : 'AI Club Battle'}
+              </div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-xs font-bold ${wonBy ? wonBy.color : 'text-slate-400'}">${wonBy ? wonBy.name : 'Unsold'}</div>
+            <div class="font-display text-lg font-bold text-amber-300">$${winnerBid.amount}M</div>
+          </div>
+        `;
+        resultsBody.appendChild(row);
+      });
+
+      document.getElementById('draftResultsModal').classList.remove('hidden');
+      updateHeader();
+    });
+
+    // =========================================================================
+    // PHASE 2: LIVE MAIN AUCTION
+    // =========================================================================
+    document.getElementById('goToAuctionBtn').addEventListener('click', () => {
+      document.getElementById('draftResultsModal').classList.add('hidden');
+      document.getElementById('draftScreen').classList.add('hidden');
+      document.getElementById('auctionScreen').classList.remove('hidden');
+      state.phase = 'auction';
+
+      // Build shuffled auction queue
+      state.auctionQueue = AUCTION_POOL_RAW
+        .map((p, idx) => ({ ...p, id: 'a' + idx, tier: getTier(p.ovr) }))
+        .sort(() => Math.random() - 0.5);
+      state.auctionIndex = 0;
+
+      updateHeader();
+      renderTeamsSidebar();
+      renderAuctionUserStrip();
+      loadNextLot();
+    });
+
+    function clearAuctionTimers() {
+      if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
+      if (state.aiBidTimeout) { clearTimeout(state.aiBidTimeout); state.aiBidTimeout = null; }
+    }
+
+    function addFeed(msg, cls = 'text-slate-300') {
+      const feed = document.getElementById('bidFeed');
+      const line = document.createElement('div');
+      line.className = cls;
+      line.textContent = msg;
+      feed.prepend(line);
+    }
+
+    function allSquadsFull() {
+      return state.teams.every(t => t.squad.length >= state.targetSquadSize);
+    }
+
+    function loadNextLot() {
+      clearAuctionTimers();
+      if (allSquadsFull() || state.auctionIndex >= state.auctionQueue.length) {
+        finishAuction();
+        return;
+      }
+
+      state.currentLot = state.auctionQueue[state.auctionIndex++];
+      state.currentBid = state.currentLot.base;
+      state.currentLeaderId = null;
+      state.lotSold = false;
+      state.timer = 12;
+
+      document.getElementById('auctionLotProgress').textContent = `Lot ${state.auctionIndex} of ${state.auctionQueue.length}`;
+      document.getElementById('activeAuctionCard').innerHTML = renderFutCardHTML(state.currentLot, { compact: false });
+      document.getElementById('bidFeed').innerHTML = '';
+      addFeed(`🔔 Opening bid for ${state.currentLot.name} (${state.currentLot.ovr} ${state.currentLot.pos}) at $${state.currentBid}M`, 'text-amber-300 font-semibold');
+
+      document.getElementById('passLotBtn').classList.remove('hidden');
+      document.getElementById('soldNextBtn').classList.add('hidden');
+      document.querySelectorAll('.bid-inc-btn').forEach(b => b.disabled = false);
+
+      updateBidUI();
+      startLotClock();
+      scheduleAiBid();
+    }
+
+    function updateBidUI() {
+      document.getElementById('liveBidAmount').textContent = `$${state.currentBid}M`;
+      const leaderEl = document.getElementById('liveBidLeader');
+      if (state.currentLeaderId === null) {
+        leaderEl.textContent = 'No bids yet — Be the first!';
+        leaderEl.className = 'text-xs sm:text-sm font-semibold text-slate-400 mt-0.5';
+      } else {
+        const leader = state.teams[state.currentLeaderId];
+        leaderEl.textContent = `Leading: ${leader.name}`;
+        leaderEl.className = `text-xs sm:text-sm font-bold mt-0.5 ${leader.color}`;
+      }
+      document.getElementById('auctionTimer').textContent = state.timer;
+    }
+
+    function startLotClock() {
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      state.timerInterval = setInterval(() => {
+        if (state.lotSold) return;
+        state.timer -= 1;
+        document.getElementById('auctionTimer').textContent = Math.max(0, state.timer);
+        if (state.timer <= 0) {
+          sellCurrentLot();
+        }
+      }, 1000);
+    }
+
+    function scheduleAiBid() {
+      if (state.aiBidTimeout) clearTimeout(state.aiBidTimeout);
+      if (state.lotSold) return;
+      const delay = 1400 + Math.random() * 2000;
+      state.aiBidTimeout = setTimeout(() => {
+        if (state.lotSold) return;
+        // Pick eligible AI clubs that aren't leading and need players
+        const candidates = state.teams.filter(t => {
+          if (t.isUser || t.id === state.currentLeaderId) return false;
+          const remainingSlots = state.targetSquadSize - t.squad.length;
+          if (remainingSlots <= 0) return false;
+          const maxSafeBid = Math.max(2, t.purse - (remainingSlots - 1) * 3);
+          const posCount = countPositions(t.squad)[state.currentLot.pos];
+          const posNeedBonus = posCount === 0 ? 5 : posCount >= 4 ? -6 : 0;
+          const valuation = state.currentLot.base + Math.max(0, (state.currentLot.ovr - 81) * 2.2) + posNeedBonus;
+          return state.currentBid < Math.min(maxSafeBid, valuation);
+        });
+
+        if (candidates.length > 0) {
+          const bidder = candidates[Math.floor(Math.random() * candidates.length)];
+          const inc = Math.random() < 0.7 ? 1 : 2;
+          state.currentBid += inc;
+          state.currentLeaderId = bidder.id;
+          state.timer = Math.max(state.timer, 7);
+          addFeed(`🤖 ${bidder.name} bids $${state.currentBid}M!`, bidder.color);
+          updateBidUI();
+          scheduleAiBid();
+        }
+      }, delay);
+    }
+
+    document.querySelectorAll('.bid-inc-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (state.lotSold) return;
+        const user = state.teams[0];
+        if (user.squad.length >= state.targetSquadSize) {
+          showToast('Your squad is already full!', 'amber');
+          return;
+        }
+        const inc = parseInt(btn.dataset.inc, 10);
+        const nextBid = state.currentBid + inc;
+        const remainingSlots = state.targetSquadSize - user.squad.length;
+        if (nextBid > user.purse - (remainingSlots - 1) * 2) {
+          showToast(`Insufficient budget! Keep enough to fill ${remainingSlots - 1} more slot(s).`, 'pink');
+          return;
+        }
+        state.currentBid = nextBid;
+        state.currentLeaderId = 0;
+        state.timer = 9;
+        addFeed(`🔥 You bid $${state.currentBid}M!`, 'text-lime-300 font-bold');
+        updateBidUI();
+        scheduleAiBid();
+      });
+    });
+
+    function sellCurrentLot() {
+      if (state.lotSold) return;
+      state.lotSold = true;
+      clearAuctionTimers();
+      document.querySelectorAll('.bid-inc-btn').forEach(b => b.disabled = true);
+      document.getElementById('passLotBtn').classList.add('hidden');
+      document.getElementById('soldNextBtn').classList.remove('hidden');
+
+      if (state.currentLeaderId !== null) {
+        const winner = state.teams[state.currentLeaderId];
+        winner.purse -= state.currentBid;
+        winner.squad.push({ ...state.currentLot, paid: state.currentBid });
+        addFeed(`🔨 SOLD to ${winner.name} for $${state.currentBid}M!`, 'text-amber-300 font-bold');
+        if (winner.isUser) showToast(`Signed ${state.currentLot.name} for $${state.currentBid}M!`, 'lime');
+      } else {
+        addFeed(`⚪ ${state.currentLot.name} went UNSOLD.`, 'text-slate-400');
+      }
+      updateHeader();
+      renderTeamsSidebar();
+      renderAuctionUserStrip();
+    }
+
+    document.getElementById('passLotBtn').addEventListener('click', sellCurrentLot);
+    document.getElementById('soldNextBtn').addEventListener('click', loadNextLot);
+
+    document.getElementById('skipToEndBtn').addEventListener('click', () => {
+      clearAuctionTimers();
+      // Auto-fill remaining slots for all teams fairly from queue
+      let qIdx = state.auctionIndex;
+      while (!allSquadsFull() && qIdx < state.auctionQueue.length) {
+        const p = state.auctionQueue[qIdx++];
+        const needy = state.teams
+          .filter(t => t.squad.length < state.targetSquadSize)
+          .sort((a, b) => {
+            const aNeed = countPositions(a.squad)[p.pos] === 0 ? -5 : countPositions(a.squad)[p.pos];
+            const bNeed = countPositions(b.squad)[p.pos] === 0 ? -5 : countPositions(b.squad)[p.pos];
+            return aNeed - bNeed || a.squad.length - b.squad.length;
+          })[0];
+        if (needy) {
+          const cost = Math.min(needy.purse, Math.max(2, p.base - 2));
+          needy.purse = Math.max(0, needy.purse - cost);
+          needy.squad.push({ ...p, paid: cost });
+        }
+      }
+      showToast('Remaining squads auto-filled!', 'cyan');
+      finishAuction();
+    });
+
+    function renderTeamsSidebar() {
+      const box = document.getElementById('teamsSidebar');
+      box.innerHTML = '';
+      state.teams.forEach(t => {
+        const c = countPositions(t.squad);
+        const card = document.createElement('div');
+        card.className = `rounded-xl p-3 border ${t.badge} ${t.isUser ? 'ring-1 ring-cyan-400/60' : ''}`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-1.5">
+            <div class="font-display font-bold text-sm ${t.color}">${t.name} ${t.isUser ? '★' : ''}</div>
+            <div class="font-display font-bold text-sm text-emerald-300">$${t.purse}M</div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-slate-300 mb-1.5">
+            <span>Squad: <strong class="text-white">${t.squad.length}/${state.targetSquadSize}</strong></span>
+            <span>Need: <strong class="text-amber-300">${Math.max(0, state.targetSquadSize - t.squad.length)}</strong></span>
+          </div>
+          <div class="grid grid-cols-4 gap-1 text-center text-[10px] font-bold">
+            <div class="rounded bg-black/30 py-0.5 text-amber-300">GK ${c.GK}</div>
+            <div class="rounded bg-black/30 py-0.5 text-emerald-300">DEF ${c.DEF}</div>
+            <div class="rounded bg-black/30 py-0.5 text-cyan-300">MID ${c.MID}</div>
+            <div class="rounded bg-black/30 py-0.5 text-pink-300">FWD ${c.FWD}</div>
+          </div>
+        `;
+        box.appendChild(card);
+      });
+    }
+
+    function renderAuctionUserStrip() {
+      const user = state.teams[0];
+      const strip = document.getElementById('auctionUserSquadStrip');
+      const c = countPositions(user.squad);
+      document.getElementById('userPosCounts').textContent = `GK: ${c.GK} | DEF: ${c.DEF} | MID: ${c.MID} | FWD: ${c.FWD}`;
+
+      if (!user.squad.length) {
+        strip.innerHTML = '<div class="text-xs text-slate-400 py-2">No players signed yet.</div>';
+        return;
+      }
+      strip.innerHTML = user.squad.map(p => `
+        <div class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 flex items-center gap-2">
+          <span class="font-display font-bold text-amber-300 text-sm">${p.ovr}</span>
+          <div>
+            <div class="text-xs font-bold text-white leading-tight">${p.name}</div>
+            <div class="text-[10px] text-slate-400">${p.pos} • $${p.paid}M</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // PHASE 3: SQUAD FORMATION & TACTICS
+    // =========================================================================
+    function finishAuction() {
+      clearAuctionTimers();
+      state.phase = 'formation';
+      document.getElementById('auctionScreen').classList.add('hidden');
+      document.getElementById('formationScreen').classList.remove('hidden');
+      updateHeader();
+      autoAssignBestXI();
+      renderFormationView();
+      showToast('Auction complete! Arrange your Starting XI on the pitch.', 'lime');
+    }
+
+    function autoAssignBestXI() {
+      const slots = FORMATIONS[state.formationKey];
+      const available = [...state.teams[0].squad].sort((a, b) => b.ovr - a.ovr);
+      const used = new Set();
+      state.pitchAssignments = new Array(11).fill(null);
+
+      // Pass 1: Natural positions
+      slots.forEach((slot, i) => {
+        const match = available.find(p => !used.has(p.id) && p.pos === slot.role);
+        if (match) {
+          state.pitchAssignments[i] = match;
+          used.add(match.id);
+        }
+      });
+
+      // Pass 2: Fill any empty slots with best remaining
+      slots.forEach((_, i) => {
+        if (!state.pitchAssignments[i]) {
+          const fallback = available.find(p => !used.has(p.id));
+          if (fallback) {
+            state.pitchAssignments[i] = fallback;
+            used.add(fallback.id);
+          }
+        }
+      });
+      state.selectedSource = null;
+    }
+
+    document.getElementById('formationSelect').addEventListener('change', (e) => {
+      state.formationKey = e.target.value;
+      autoAssignBestXI();
+      renderFormationView();
+    });
+
+    document.getElementById('autoBestXiBtn').addEventListener('click', () => {
+      autoAssignBestXI();
+      renderFormationView();
+      showToast('Optimized Starting XI placed on the pitch!', 'cyan');
+    });
+
+    function calcTeamRatings(assignments, formationKey) {
+      const slots = FORMATIONS[formationKey];
+      let ovrSum = 0, atkSum = 0, midSum = 0, defSum = 0, count = 0;
+      let atkCnt = 0, midCnt = 0, defCnt = 0, chemScore = 0;
+
+      assignments.forEach((p, idx) => {
+        if (!p) return;
+        const slotRole = slots[idx].role;
+        const inPos = p.pos === slotRole;
+        const chemBonus = inPos ? 100 : 55;
+        chemScore += chemBonus;
+        ovrSum += inPos ? p.ovr : p.ovr - 4;
+        count++;
+
+        if (slotRole === 'FWD') { atkSum += p.atk; atkCnt++; }
+        else if (slotRole === 'MID') { midSum += Math.round((p.atk + p.def + p.pac) / 3); midCnt++; }
+        else { defSum += p.def; defCnt++; }
+      });
+
+      return {
+        ovr: count ? Math.round(ovrSum / count) : 0,
+        chem: count ? Math.round(chemScore / 11) : 0,
+        atk: atkCnt ? Math.round(atkSum / atkCnt) : 0,
+        mid: midCnt ? Math.round(midSum / midCnt) : 0,
+        def: defCnt ? Math.round(defSum / defCnt) : 0
+      };
+    }
+
+    function renderFormationView() {
+      const slots = FORMATIONS[state.formationKey];
+      const layer = document.getElementById('pitchSlotsLayer');
+      layer.innerHTML = '';
+
+      // Draw Pitch Slots
+      slots.forEach((slot, idx) => {
+        const p = state.pitchAssignments[idx];
+        const isSelected = state.selectedSource && state.selectedSource.type === 'pitch' && state.selectedSource.indexOrId === idx;
+        const inPos = p && p.pos === slot.role;
+
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = `pitch-slot flex flex-col items-center cursor-pointer focus:outline-none`;
+        el.style.left = `${slot.x}%`;
+        el.style.top = `${slot.y}%`;
+
+        el.innerHTML = p ? `
+          <div class="w-16 sm:w-20 rounded-xl p-1.5 text-center border-2 shadow-lg transition
+            ${isSelected ? 'ring-4 ring-lime-400 scale-110 bg-slate-900 border-lime-400'
+            : inPos ? 'bg-slate-950/90 border-cyan-400' : 'bg-slate-950/90 border-amber-400'}">
+            <div class="flex items-center justify-between px-0.5">
+              <span class="font-display text-xs font-bold text-white">${p.ovr}</span>
+              <span class="text-[9px] font-bold ${inPos ? 'text-lime-400' : 'text-amber-400'}">${p.pos}</span>
+            </div>
+            <div class="text-lg leading-none my-0.5">${getAvatarEmoji(p.pos)}</div>
+            <div class="text-[10px] font-bold text-white truncate">${p.name.split(' ').slice(-1)[0]}</div>
+          </div>
+          <span class="mt-0.5 px-1.5 py-0.2 rounded bg-black/70 text-[9px] font-bold text-slate-200">${slot.label}</span>
+        ` : `
+          <div class="w-14 h-14 rounded-xl border-2 border-dashed border-white/50 bg-black/30 flex flex-col items-center justify-center text-white/70 hover:border-lime-400">
+            <span class="text-xs font-bold">${slot.label}</span>
+            <span class="text-[10px]">+</span>
+          </div>
+        `;
+
+        el.addEventListener('click', () => handleSlotClick('pitch', idx));
+        layer.appendChild(el);
+      });
+
+      // Draw Bench
+      const onPitchIds = new Set(state.pitchAssignments.filter(Boolean).map(p => p.id));
+      const benchPlayers = state.teams[0].squad.filter(p => !onPitchIds.has(p.id));
+      const benchEl = document.getElementById('benchContainer');
+      benchEl.innerHTML = '';
+
+      if (!benchPlayers.length) {
+        benchEl.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">All players are currently on the pitch.</div>';
+      } else {
+        benchPlayers.forEach(p => {
+          const isSelected = state.selectedSource && state.selectedSource.type === 'bench' && state.selectedSource.indexOrId === p.id;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `w-full text-left rounded-xl p-2.5 border flex items-center justify-between gap-2 cursor-pointer transition
+            ${isSelected ? 'bg-lime-500/20 border-lime-400 ring-2 ring-lime-400/50' : 'bg-slate-900/90 border-slate-700 hover:border-cyan-400'}`;
+          card.innerHTML = `
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-lg bg-white/10 flex items-center justify-center text-lg">${getAvatarEmoji(p.pos)}</div>
+              <div>
+                <div class="font-display font-bold text-sm text-white">${p.name}</div>
+                <div class="text-[10px] text-slate-400">${p.style} • Paid $${p.paid}M</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="font-display font-bold text-base text-amber-300">${p.ovr}</div>
+              <span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${getPosBadgeClass(p.pos)}">${p.pos}</span>
+            </div>
+          `;
+          card.addEventListener('click', () => handleSlotClick('bench', p.id));
+          benchEl.appendChild(card);
+        });
+      }
+
+      // Swap Hint
+      document.getElementById('swapHint').textContent = state.selectedSource ? 'Now tap target slot!' : 'Tap to select';
+
+      // Ratings
+      const stats = calcTeamRatings(state.pitchAssignments, state.formationKey);
+      document.getElementById('statOvr').textContent = stats.ovr;
+      document.getElementById('statChem').textContent = `${stats.chem}%`;
+      document.getElementById('statAtk').textContent = stats.atk;
+      document.getElementById('statMid').textContent = stats.mid;
+      document.getElementById('statDef').textContent = stats.def;
+    }
+
+    function handleSlotClick(type, indexOrId) {
+      if (!state.selectedSource) {
+        state.selectedSource = { type, indexOrId };
+        renderFormationView();
+        return;
+      }
+
+      const src = state.selectedSource;
+      if (src.type === type && src.indexOrId === indexOrId) {
+        state.selectedSource = null;
+        renderFormationView();
+        return;
+      }
+
+      if (src.type === 'pitch' && type === 'pitch') {
+        const tmp = state.pitchAssignments[src.indexOrId];
+        state.pitchAssignments[src.indexOrId] = state.pitchAssignments[indexOrId];
+        state.pitchAssignments[indexOrId] = tmp;
+      } else if (src.type === 'bench' && type === 'pitch') {
+        const player = state.teams[0].squad.find(p => p.id === src.indexOrId);
+        state.pitchAssignments[indexOrId] = player;
+      } else if (src.type === 'pitch' && type === 'bench') {
+        const player = state.teams[0].squad.find(p => p.id === indexOrId);
+        state.pitchAssignments[src.indexOrId] = player;
+      }
+
+      state.selectedSource = null;
+      renderFormationView();
+    }
+
+    // =========================================================================
+    // FRIENDLY CUP SIMULATION
+    // =========================================================================
+    document.getElementById('simulateCupBtn').addEventListener('click', () => {
+      const table = state.teams.map(t => {
+        let ovr, chem;
+        if (t.isUser) {
+          const r = calcTeamRatings(state.pitchAssignments, state.formationKey);
+          ovr = r.ovr; chem = r.chem;
+        } else {
+          const sorted = [...t.squad].sort((a, b) => b.ovr - a.ovr).slice(0, 11);
+          ovr = sorted.length ? Math.round(sorted.reduce((s, p) => s + p.ovr, 0) / sorted.length) : 70;
+          chem = 78 + Math.floor(Math.random() * 18);
+        }
+        const power = ovr * 0.8 + chem * 0.2 + (Math.random() * 6 - 3);
+        return { team: t, ovr, chem, power };
+      }).sort((a, b) => b.power - a.power);
+
+      const body = document.getElementById('cupModalBody');
+      body.innerHTML = table.map((row, idx) => `
+        <div class="flex items-center justify-between p-4 mb-2.5 rounded-2xl border ${
+          idx === 0 ? 'bg-amber-500/20 border-amber-400/60' : row.team.isUser ? 'bg-cyan-500/15 border-cyan-400/50' : 'bg-slate-900/80 border-slate-700'
+        }">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full flex items-center justify-center font-display font-bold text-lg ${idx === 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-200'}">
+              ${idx === 0 ? '🏆' : idx + 1}
+            </div>
+            <div>
+              <div class="font-display font-bold text-base ${row.team.color}">${row.team.name} ${row.team.isUser ? '(YOU)' : ''}</div>
+              <div class="text-xs text-slate-300">Remaining Purse: $${row.team.purse}M • Squad: ${row.team.squad.length}</div>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="font-display text-lg font-bold text-white">OVR ${row.ovr}</div>
+            <div class="text-xs text-lime-300 font-semibold">Chem ${row.chem}%</div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('cupModal').classList.remove('hidden');
+    });
+
+    document.getElementById('closeCupModalBtn').addEventListener('click', () => {
+      document.getElementById('cupModal').classList.add('hidden');
+    });
+
+    document.getElementById('restartGameBtn').addEventListener('click', () => {
+      location.reload();
+    });
+
+    // =========================================================================
+    // REVIEW PAGE (OUT OF 5) WITH LOCALSTORAGE
+    // =========================================================================
+    const REVIEWS_STORAGE_KEY = 'football_auction_arena_reviews_priyam_v1';
+    let selectedStarRating = 0;
+    let selectedTags = new Set();
+    let previousScreenId = 'setupScreen';
+
+    const DEFAULT_REVIEWS = [
+      {
+        name: 'Aarav',
+        rating: 5,
+        tags: ['Fun Gameplay', 'Great UI'],
+        comment: 'The sealed core draft + live auction timer feels awesome! Super vibrant cards.',
+        date: 'Dec 2026'
+      },
+      {
+        name: 'Riya',
+        rating: 4,
+        tags: ['Smart AI', 'Balanced Auction'],
+        comment: 'AI teams bid aggressively for icons and forced me to manage my purse smartly.',
+        date: 'Dec 2026'
+      }
+    ];
+
+    function loadReviews() {
+      try {
+        const raw = localStorage.getItem(REVIEWS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        // Fallback if localStorage is unavailable
+      }
+      return [...DEFAULT_REVIEWS];
+    }
+
+    function saveReviews(reviews) {
+      try {
+        localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(reviews));
+      } catch (e) {
+        // Ignore storage errors in restricted iframes
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderReviews() {
+      const reviews = loadReviews();
+      const avg = reviews.length
+        ? (reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / reviews.length).toFixed(1)
+        : '0.0';
+
+      document.getElementById('avgRatingDisplay').textContent = avg;
+      document.getElementById('reviewCountBadge').textContent = `${reviews.length} review${reviews.length === 1 ? '' : 's'}`;
+
+      const listEl = document.getElementById('reviewsList');
+      listEl.innerHTML = reviews.map(r => `
+        <div class="rounded-2xl bg-slate-900/85 border border-slate-700/80 p-4">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="font-display font-bold text-sm text-white">${escapeHtml(r.name)}</div>
+            <div class="flex items-center gap-1 text-amber-400 text-sm font-bold">
+              <span>${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+              <span class="text-xs text-slate-300 ml-1">${r.rating}/5</span>
+            </div>
+          </div>
+          ${r.tags && r.tags.length ? `
+            <div class="flex flex-wrap gap-1.5 mb-2">
+              ${r.tags.map(t => `<span class="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 text-[10px] font-semibold">${escapeHtml(t)}</span>`).join('')}
+            </div>
+          ` : ''}
+          ${r.comment ? `<p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${escapeHtml(r.comment)}</p>` : ''}
+          <div class="text-[10px] text-slate-500 mt-2">${escapeHtml(r.date || '')}</div>
+        </div>
+      `).join('');
+    }
+
+    function updateStarButtons(rating) {
+      document.querySelectorAll('.star-btn').forEach(btn => {
+        const val = parseInt(btn.dataset.star, 10);
+        btn.classList.toggle('text-amber-400', val <= rating);
+        btn.classList.toggle('text-slate-600', val > rating);
+      });
+      const labels = ['', '1/5 — Needs Work', '2/5 — Fair', '3/5 — Good', '4/5 — Very Good!', '5/5 — Masterpiece!'];
+      document.getElementById('selectedRatingLabel').textContent = rating > 0 ? labels[rating] : 'Tap a star to rate (1–5)';
+    }
+
+    document.querySelectorAll('.star-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedStarRating = parseInt(btn.dataset.star, 10);
+        updateStarButtons(selectedStarRating);
+      });
+    });
+
+    document.querySelectorAll('.tag-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tag = btn.dataset.tag;
+        if (selectedTags.has(tag)) {
+          selectedTags.delete(tag);
+          btn.className = 'tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 border border-slate-700 text-slate-300 hover:border-cyan-400 cursor-pointer transition';
+        } else {
+          selectedTags.add(tag);
+          btn.className = 'tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-cyan-500/25 border border-cyan-400 text-cyan-200 cursor-pointer transition';
+        }
+      });
+    });
+
+    function openReviewPage() {
+      const screens = ['setupScreen', 'draftScreen', 'auctionScreen', 'formationScreen'];
+      for (const id of screens) {
+        if (!document.getElementById(id).classList.contains('hidden')) {
+          previousScreenId = id;
+          break;
+        }
+      }
+      screens.forEach(id => document.getElementById(id).classList.add('hidden'));
+      document.getElementById('cupModal').classList.add('hidden');
+      document.getElementById('reviewScreen').classList.remove('hidden');
+      document.getElementById('headerSubtitle').textContent = 'Rate & Review Arena';
+      renderReviews();
+    }
+
+    document.getElementById('openReviewNavBtn').addEventListener('click', openReviewPage);
+    document.getElementById('openReviewFromCupBtn').addEventListener('click', openReviewPage);
+
+    document.getElementById('backFromReviewBtn').addEventListener('click', () => {
+      document.getElementById('reviewScreen').classList.add('hidden');
+      document.getElementById(previousScreenId).classList.remove('hidden');
+      updateHeader();
+    });
+
+    document.getElementById('submitReviewBtn').addEventListener('click', () => {
+      if (selectedStarRating < 1) {
+        showToast('Please select a star rating between 1 and 5!', 'amber');
+        return;
+      }
+      const name = (document.getElementById('reviewerNameInput').value || '').trim() || 'Anonymous Manager';
+      const comment = (document.getElementById('reviewCommentInput').value || '').trim();
+      const reviews = loadReviews();
+      reviews.unshift({
+        name,
+        rating: selectedStarRating,
+        tags: Array.from(selectedTags),
+        comment,
+        date: new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+      });
+      saveReviews(reviews);
+      renderReviews();
+
+      // Reset form & show thank-you message
+      selectedStarRating = 0;
+      selectedTags.clear();
+      updateStarButtons(0);
+      document.querySelectorAll('.tag-btn').forEach(btn => {
+        btn.className = 'tag-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-900 border border-slate-700 text-slate-300 hover:border-cyan-400 cursor-pointer transition';
+      });
+      document.getElementById('reviewerNameInput').value = '';
+      document.getElementById('reviewCommentInput').value = '';
+      const ty = document.getElementById('reviewThankYou');
+      ty.classList.remove('hidden');
+      setTimeout(() => ty.classList.add('hidden'), 4000);
+      showToast('Thank you for your review!', 'lime');
+    });
+  </script>
+</body>
+</html>
